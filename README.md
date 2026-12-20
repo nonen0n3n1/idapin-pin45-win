@@ -2,7 +2,6 @@
 
 Patch and build script to port Hex-Rays' `idapin` (IDA 9.4) Pintool to **Intel Pin 4.5.0** (PinRT) on Windows.
 
-> **Note:** This port and build script are strictly for **Windows x64 (64-bit) only**. 32-bit (x86 / IA-32) targets and builds are not supported.
 
 ## What Was Fixed
 1. **PinRT Socket I/O (`EINVAL` / error 22):** Replaced POSIX `read()`/`write()` with `recv()`/`send()` in `pin_recv()` and `pin_send()` for Pin 4.x on Windows.
