@@ -1,0 +1,7 @@
+obj-intel64/
+*.obj
+*.dll
+*.lib
+*.exp
+*.pdb
+pintool.log

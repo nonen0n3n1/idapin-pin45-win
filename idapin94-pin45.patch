@@ -1,0 +1,520 @@
+diff -ruN --strip-trailing-cr -x obj-intel64 -x '*.obj' -x '*.dll' -x '*.lib' -x '*.log' -x '*.exe' -x '*.bak' -x 'git bash.txt' /c/Users/lezbi/Downloads/idapin94/idapin/idadbg.cpp /c/pin/source/tools/idapin/idadbg.cpp
+--- a/idadbg.cpp	2026-12-20 09:52:01.105298700 +0800
++++ b/idadbg.cpp	2026-12-20 09:45:49.756845900 +0800
+@@ -1,8 +1,8 @@
+ /*
+ 
+     IDA trace: PIN tool to communicate with IDA's debugger
+-    Last supported linux version:   3.31-98861
+-    Last supported windows version: 3.31-98861
++    Original last supported:        3.31-98861
++    Ported for Pin 4.x (4.5.0 tested) – Windows x64, clang-cl
+ 
+ */
+ 
+@@ -775,14 +775,14 @@
+   regs->esp = (ADDRINT)PIN_GetContextReg(ctx, REG_STACK_PTR);
+   regs->eip = (ADDRINT)PIN_GetContextReg(ctx, REG_INST_PTR);
+ #if defined(PIN_64)
+-  regs->r8  = (ADDRINT)PIN_GetContextReg(ctx, REG_R8);
+-  regs->r9  = (ADDRINT)PIN_GetContextReg(ctx, REG_R9);
+-  regs->r10 = (ADDRINT)PIN_GetContextReg(ctx, REG_R10);
+-  regs->r11 = (ADDRINT)PIN_GetContextReg(ctx, REG_R11);
+-  regs->r12 = (ADDRINT)PIN_GetContextReg(ctx, REG_R12);
+-  regs->r13 = (ADDRINT)PIN_GetContextReg(ctx, REG_R13);
+-  regs->r14 = (ADDRINT)PIN_GetContextReg(ctx, REG_R14);
+-  regs->r15 = (ADDRINT)PIN_GetContextReg(ctx, REG_R15);
++  regs->r8  = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R8);
++  regs->r9  = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R9);
++  regs->r10 = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R10);
++  regs->r11 = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R11);
++  regs->r12 = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R12);
++  regs->r13 = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R13);
++  regs->r14 = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R14);
++  regs->r15 = (ADDRINT)PIN_GetContextReg(ctx, LEVEL_BASE::REG_R15);
+ 
+   regs->eflags = (ADDRINT)PIN_GetContextReg(ctx, REG_RFLAGS);
+ #else
+@@ -809,14 +809,14 @@
+   regs->esp = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_STACK_PTR);
+   regs->eip = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_INST_PTR);
+ #if defined(PIN_64)
+-  regs->r8  = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R8);
+-  regs->r9  = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R9);
+-  regs->r10 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R10);
+-  regs->r11 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R11);
+-  regs->r12 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R12);
+-  regs->r13 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R13);
+-  regs->r14 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R14);
+-  regs->r15 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_R15);
++  regs->r8  = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R8);
++  regs->r9  = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R9);
++  regs->r10 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R10);
++  regs->r11 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R11);
++  regs->r12 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R12);
++  regs->r13 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R13);
++  regs->r14 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R14);
++  regs->r15 = (ADDRINT)PIN_GetPhysicalContextReg(ctx, LEVEL_BASE::REG_R15);
+ 
+   regs->eflags = (ADDRINT)PIN_GetPhysicalContextReg(ctx, REG_RFLAGS);
+ #else
+@@ -983,7 +983,7 @@
+   // terminate listener and wait for its termination
+   PIN_SetExiting();
+   for ( int i = 0; i <= RCV_TIMEOUT && listener_uid != INVALID_PIN_THREAD_UID; ++i )
+-    PIN_Sleep(1);
++    usleep((1) * 1000);
+   // generate artifical THREAD_EXITED and PROCESS_EXITED events
+   int fake_code = 0;
+   pin_local_event_t exit_thr_ev(THREAD_EXITED, thr);
+@@ -1168,7 +1168,8 @@
+   MSG("%s: %s\n", msg, strerror(errno));
+ }
+ 
+-#ifdef _WIN32
++// Function pointers only needed for legacy Pin 3.x Windows Winsock path
++#if defined(_WIN32) && !(defined(PIN_PRODUCT_VERSION_MAJOR) && PIN_PRODUCT_VERSION_MAJOR >= 4)
+ static int (WSAAPI *p_WSAStartup)(WINDOWS::WORD, WINDOWS::WSADATA *);
+ static int (WSAAPI *p_WSAGetLastError)(void);
+ static WINDOWS::SOCKET (WSAAPI *p_socket)(int af, int type, int protocol);
+@@ -1191,12 +1192,12 @@
+ {
+   if ( ret == -1 )
+   {
+-#ifdef _WIN32
++#if defined(_WIN32) && !(defined(PIN_PRODUCT_VERSION_MAJOR) && PIN_PRODUCT_VERSION_MAJOR >= 4)
+     int err = p_WSAGetLastError();
+     bool timeout = err == WSAETIMEDOUT;
+ #else
+     int err = errno;
+-    bool timeout = err == EAGAIN;
++    bool timeout = (err == EAGAIN || err == EWOULDBLOCK);
+ #endif
+     if ( !timeout )
+     {
+@@ -1216,11 +1217,12 @@
+   while ( n > 0 )
+   {
+     ssize_t ret;
+-#ifdef _WIN32
++#if defined(_WIN32) && !(defined(PIN_PRODUCT_VERSION_MAJOR) && PIN_PRODUCT_VERSION_MAJOR >= 4)
+     ret = p_recv(fd, bufp, (int)n, 0);
+ #else
++    // Pin 4.x (POSIX) and Linux
+     do
+-      ret = read(fd, bufp, n);
++      ret = recv(fd, bufp, n, 0);
+     while ( ret == -1 && errno == EINTR );
+ #endif
+     check_network_error(fd, ret, from_where);
+@@ -1240,7 +1242,7 @@
+   pin_timeval tv = { 0, milisec * 1000 };
+   FD_ZERO(&rdset);
+   FD_SET(cli_socket, &rdset);
+-#ifdef _WIN32
++#if defined(_WIN32) && !(defined(PIN_PRODUCT_VERSION_MAJOR) && PIN_PRODUCT_VERSION_MAJOR >= 4)
+   return pin_select(cli_socket+1, &rdset, nullptr, nullptr, &tv) > 0;
+ #else
+   int res;
+@@ -1254,16 +1256,26 @@
+ //--------------------------------------------------------------------------
+ static ssize_t pin_send(const void *buf, size_t n, const char *from_where)
+ {
+-  ssize_t ret;
+-#ifdef _WIN32
+-  ret = p_send(cli_socket, (const char *)buf, (int)n, 0);
++  const char *bufp = (const char *)buf;
++  ssize_t total = 0;
++  while ( n > 0 )
++  {
++    ssize_t ret;
++#if defined(_WIN32) && !(defined(PIN_PRODUCT_VERSION_MAJOR) && PIN_PRODUCT_VERSION_MAJOR >= 4)
++    ret = p_send(cli_socket, bufp, (int)n, 0);
+ #else
+-  do
+-    ret = send(cli_socket, buf, n, 0);
+-  while ( ret == -1 && errno == EINTR );
++    do
++      ret = send(cli_socket, bufp, n, 0);
++    while ( ret == -1 && errno == EINTR );
+ #endif
+-  check_network_error(cli_socket, ret, from_where);
+-  return ret;
++    check_network_error(cli_socket, ret, from_where);
++    if ( ret <= 0 )
++      return ret;
++    n -= ret;
++    bufp += ret;
++    total += ret;
++  }
++  return total;
+ }
+ 
+ //--------------------------------------------------------------------------
+@@ -1377,9 +1389,9 @@
+ //--------------------------------------------------------------------------
+ static bool init_socket(void)
+ {
+-  // Since PIN #71313 we cannot use WinSock library (hope in the future it will be
+-  // implemented in PinCRT like Linux sockets), now load library ws2_32.dll manualy
+-#ifdef _WIN32
++  // Pin 3.x on Windows: Winsock had to be loaded manually.
++  // Pin 4.x: PinCRT provides POSIX sockets on Windows → no LoadLibrary needed.
++#if defined(_WIN32) && !(defined(PIN_PRODUCT_VERSION_MAJOR) && PIN_PRODUCT_VERSION_MAJOR >= 4)
+   WINDOWS::HMODULE h = WINDOWS::LoadLibrary(TEXT("ws2_32.dll"));
+   if ( h == nullptr )
+   {
+@@ -2366,7 +2378,7 @@
+ //--------------------------------------------------------------------------
+ static bool handle_read_trace(void)
+ {
+-  idatrace_events_t trc_events;
++  static idatrace_events_t trc_events;
+   instrumenter_t::get_trace_events(&trc_events);
+   trc_events.code = PTT_ACK;
+   ssize_t bytes = pin_send(&trc_events, sizeof(trc_events), __FUNCTION__);
+@@ -2911,7 +2923,7 @@
+     // every 10ms try to send event
+     while ( !events.send_event(nullptr) )
+     {
+-      if ( listener_uid == PIN_ThreadUid() && PIN_IsProcessExiting() )
++      if ( listener_uid == (PIN_THREAD_UID)pthread_self() && PIN_IsProcessExiting() )
+         return false;
+       if ( pin_sockwait(10) )
+         break;
+@@ -3318,14 +3330,14 @@
+   set_ctx_reg(REG_STACK_PTR, PIN_GetPhysicalContextReg(phys_ctx, REG_STACK_PTR));
+   set_ctx_reg(REG_INST_PTR, PIN_GetPhysicalContextReg(phys_ctx, REG_INST_PTR));
+ #if defined(PIN_64)
+-  set_ctx_reg(REG_R8,  PIN_GetPhysicalContextReg(phys_ctx, REG_R8));
+-  set_ctx_reg(REG_R9,  PIN_GetPhysicalContextReg(phys_ctx, REG_R9));
+-  set_ctx_reg(REG_R10, PIN_GetPhysicalContextReg(phys_ctx, REG_R10));
+-  set_ctx_reg(REG_R11, PIN_GetPhysicalContextReg(phys_ctx, REG_R11));
+-  set_ctx_reg(REG_R12, PIN_GetPhysicalContextReg(phys_ctx, REG_R12));
+-  set_ctx_reg(REG_R13, PIN_GetPhysicalContextReg(phys_ctx, REG_R13));
+-  set_ctx_reg(REG_R14, PIN_GetPhysicalContextReg(phys_ctx, REG_R14));
+-  set_ctx_reg(REG_R15, PIN_GetPhysicalContextReg(phys_ctx, REG_R15));
++  set_ctx_reg(LEVEL_BASE::REG_R8,  PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R8));
++  set_ctx_reg(LEVEL_BASE::REG_R9,  PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R9));
++  set_ctx_reg(LEVEL_BASE::REG_R10, PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R10));
++  set_ctx_reg(LEVEL_BASE::REG_R11, PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R11));
++  set_ctx_reg(LEVEL_BASE::REG_R12, PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R12));
++  set_ctx_reg(LEVEL_BASE::REG_R13, PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R13));
++  set_ctx_reg(LEVEL_BASE::REG_R14, PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R14));
++  set_ctx_reg(LEVEL_BASE::REG_R15, PIN_GetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R15));
+ 
+   set_ctx_reg(REG_RFLAGS, PIN_GetPhysicalContextReg(phys_ctx, REG_RFLAGS));
+ #else
+@@ -3379,14 +3391,14 @@
+   PIN_SetPhysicalContextReg(phys_ctx, REG_STACK_PTR, PIN_GetContextReg(context, REG_STACK_PTR));
+   PIN_SetPhysicalContextReg(phys_ctx, REG_INST_PTR, PIN_GetContextReg(context, REG_INST_PTR));
+ #if defined(PIN_64)
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R8,  PIN_GetContextReg(context, REG_R8));
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R9,  PIN_GetContextReg(context, REG_R9));
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R10, PIN_GetContextReg(context, REG_R10));
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R11, PIN_GetContextReg(context, REG_R11));
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R12, PIN_GetContextReg(context, REG_R12));
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R13, PIN_GetContextReg(context, REG_R13));
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R14, PIN_GetContextReg(context, REG_R14));
+-  PIN_SetPhysicalContextReg(phys_ctx, REG_R15, PIN_GetContextReg(context, REG_R15));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R8,  PIN_GetContextReg(context, LEVEL_BASE::REG_R8));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R9,  PIN_GetContextReg(context, LEVEL_BASE::REG_R9));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R10, PIN_GetContextReg(context, LEVEL_BASE::REG_R10));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R11, PIN_GetContextReg(context, LEVEL_BASE::REG_R11));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R12, PIN_GetContextReg(context, LEVEL_BASE::REG_R12));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R13, PIN_GetContextReg(context, LEVEL_BASE::REG_R13));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R14, PIN_GetContextReg(context, LEVEL_BASE::REG_R14));
++  PIN_SetPhysicalContextReg(phys_ctx, LEVEL_BASE::REG_R15, PIN_GetContextReg(context, LEVEL_BASE::REG_R15));
+   PIN_SetPhysicalContextReg(phys_ctx, REG_RFLAGS, PIN_GetContextReg(context, REG_RFLAGS));
+ #else
+   PIN_SetPhysicalContextReg(phys_ctx, REG_EFLAGS, PIN_GetContextReg(context, REG_EFLAGS));
+@@ -5018,14 +5030,14 @@
+     case PINREG_ESP: return REG_STACK_PTR;
+     case PINREG_EIP: return REG_INST_PTR;
+ #ifdef PIN_64
+-    case PINREG64_R8 : return REG_R8;
+-    case PINREG64_R9 : return REG_R9;
+-    case PINREG64_R10: return REG_R10;
+-    case PINREG64_R11: return REG_R11;
+-    case PINREG64_R12: return REG_R12;
+-    case PINREG64_R13: return REG_R13;
+-    case PINREG64_R14: return REG_R14;
+-    case PINREG64_R15: return REG_R15;
++    case PINREG64_R8 : return LEVEL_BASE::REG_R8;
++    case PINREG64_R9 : return LEVEL_BASE::REG_R9;
++    case PINREG64_R10: return LEVEL_BASE::REG_R10;
++    case PINREG64_R11: return LEVEL_BASE::REG_R11;
++    case PINREG64_R12: return LEVEL_BASE::REG_R12;
++    case PINREG64_R13: return LEVEL_BASE::REG_R13;
++    case PINREG64_R14: return LEVEL_BASE::REG_R14;
++    case PINREG64_R15: return LEVEL_BASE::REG_R15;
+ 
+     case PINREG_EFLAGS: return REG_RFLAGS;
+ #else
+@@ -5121,14 +5133,14 @@
+     case PINREG_ESP: return "REG_STACK_PTR";
+     case PINREG_EIP: return "REG_INST_PTR";
+ #ifdef PIN_64
+-    case PINREG64_R8 : return "REG_R8";
+-    case PINREG64_R9 : return "REG_R9";
+-    case PINREG64_R10: return "REG_R10";
+-    case PINREG64_R11: return "REG_R11";
+-    case PINREG64_R12: return "REG_R12";
+-    case PINREG64_R13: return "REG_R13";
+-    case PINREG64_R14: return "REG_R14";
+-    case PINREG64_R15: return "REG_R15";
++    case PINREG64_R8 : return "LEVEL_BASE::REG_R8";
++    case PINREG64_R9 : return "LEVEL_BASE::REG_R9";
++    case PINREG64_R10: return "LEVEL_BASE::REG_R10";
++    case PINREG64_R11: return "LEVEL_BASE::REG_R11";
++    case PINREG64_R12: return "LEVEL_BASE::REG_R12";
++    case PINREG64_R13: return "LEVEL_BASE::REG_R13";
++    case PINREG64_R14: return "LEVEL_BASE::REG_R14";
++    case PINREG64_R15: return "LEVEL_BASE::REG_R15";
+ #endif
+     case PINREG_EFLAGS: return "REG_EFLAGS";
+     // xmm registers
+diff -ruN --strip-trailing-cr -x obj-intel64 -x '*.obj' -x '*.dll' -x '*.lib' -x '*.log' -x '*.exe' -x '*.bak' -x 'git bash.txt' /c/Users/lezbi/Downloads/idapin94/idapin/idadbg.h /c/pin/source/tools/idapin/idadbg.h
+--- a/idadbg.h	2026-12-20 09:52:01.131129200 +0800
++++ b/idadbg.h	2026-12-20 07:55:09.000000000 +0800
+@@ -816,11 +816,19 @@
+   void set_value(int val)       { data = val;  }
+ };
+ 
++// Pin 4.x uses libc++ (iterators are not raw pointers) → always use .data().
++// Old Pin 3.x STLport (build 76991..98611) did not have .data().
++#if defined(IDA_SDK_VERSION)
++#define USE_PIN_STLPORT 0
++#elif defined(PIN_PRODUCT_VERSION_MAJOR) && (PIN_PRODUCT_VERSION_MAJOR >= 4)
++#define USE_PIN_STLPORT 0
++#else
+ #ifdef _WIN32
+ #define USE_PIN_STLPORT (PIN_BUILD_NUMBER >= 76991)
+ #else
+ #define USE_PIN_STLPORT (PIN_BUILD_NUMBER >= 76991 && PIN_BUILD_NUMBER < 98612)
+ #endif
++#endif
+ 
+ //--------------------------------------------------------------------------
+ // symbol address & name in serialized buffer
+@@ -832,7 +840,7 @@
+   int size() const                       { return array.size(); }
+   const unsigned char *name() const      { return buf() + sizeof(uint64); }
+   unsigned char *name()                  { return buf() + sizeof(uint64); }
+-  // PIN's stlport does not have data()
++  // PIN's old stlport does not have data(); Pin 4.x / modern libc++ does
+ #if defined(IDA_SDK_VERSION) || USE_PIN_STLPORT
+   const unsigned char *buf() const       { return array.begin(); }
+   unsigned char *buf()                   { return array.begin(); }
+diff -ruN --strip-trailing-cr -x obj-intel64 -x '*.obj' -x '*.dll' -x '*.lib' -x '*.log' -x '*.exe' -x '*.bak' -x 'git bash.txt' /c/Users/lezbi/Downloads/idapin94/idapin/idadbg_local.h /c/pin/source/tools/idapin/idadbg_local.h
+--- a/idadbg_local.h	2026-12-20 09:52:01.138804300 +0800
++++ b/idadbg_local.h	2026-12-20 07:55:30.000000000 +0800
+@@ -17,30 +17,51 @@
+ #include <assert.h>
+ #include <ctype.h>
+ 
+-#ifndef _WIN32
+-
+-#include <unistd.h>
+-#include <sys/socket.h>
+-#include <sys/select.h>
+-#include <netinet/in.h>
+-#include <netdb.h>
+-
++// Pin 4.x provides POSIX sockets on Windows via PinCRT (Musl-based).
++// Prefer the POSIX path on both Linux and Windows for Pin 4.x+.
++// For older Pin 3.x we still need the Windows Winsock path.
++
++#if defined(PIN_PRODUCT_VERSION_MAJOR) && (PIN_PRODUCT_VERSION_MAJOR >= 4)
++  // ---- Pin 4.x (POSIX sockets work on Windows too) ----
++  #include <unistd.h>
++  #include <sys/socket.h>
++  #include <sys/select.h>
++  #include <netinet/in.h>
++  #include <netdb.h>
++  // Minimal Windows API still needed for other things (LoadLibrary etc. if any)
++  #ifdef _WIN32
++  namespace WINDOWS
++  {
++  #undef timerisset
++  #undef timercmp
++  #undef timerclear
++  #define WIN32_LEAN_AND_MEAN
++  #include <Windows.h>
++  };
++  #endif
+ #else
+-
+-namespace WINDOWS
+-{
+-#undef timerisset
+-#undef timercmp
+-#undef timerclear
+-#define WIN32_LEAN_AND_MEAN
+-#pragma warning(push)
+-#pragma warning(disable: 5308)
+-#include <Windows.h>
+-#include <WinUser.h>
+-#include <Ws2tcpip.h>
+-#pragma warning(pop)
+-};
+-
++  // ---- Pin 3.x / legacy ----
++  #ifndef _WIN32
++  #include <unistd.h>
++  #include <sys/socket.h>
++  #include <sys/select.h>
++  #include <netinet/in.h>
++  #include <netdb.h>
++  #else
++  namespace WINDOWS
++  {
++  #undef timerisset
++  #undef timercmp
++  #undef timerclear
++  #define WIN32_LEAN_AND_MEAN
++  #pragma warning(push)
++  #pragma warning(disable: 5308)
++  #include <Windows.h>
++  #include <WinUser.h>
++  #include <Ws2tcpip.h>
++  #pragma warning(pop)
++  };
++  #endif
+ #endif
+ 
+ #ifndef qnotused
+@@ -54,63 +75,78 @@
+ //--------------------------------------------------------------------------
+ // Wrappers for OS-depended types/functions
+ //--------------------------------------------------------------------------
+-#ifdef _WIN32
+-
+-# if _MSC_VER
+-#   if defined(PIN_NUMERIC_BUILD) && PIN_NUMERIC_BUILD < 76991 || defined(__LINT__)
+-#     define snprintf _snprintf
+-#     define bzero(b,len) (memset((b), '\0', (len)), (void) 0)
+-#     define bcopy(b1,b2,len) (memmove((b2), (b1), (len)), (void) 0)
+-#   endif
+-# endif
+-
+-# if defined(_WIN64) && defined(PIN_NUMERIC_BUILD) && PIN_NUMERIC_BUILD < 76991
+-  typedef signed __int64 ssize_t;
+-# else
+-  typedef signed int ssize_t;
+-# endif
+-
+-typedef WINDOWS::SOCKET PIN_SOCKET;
+-
+-#define pin_socket      p_socket
+-#define pin_htons       p_htons
+-#define pin_bind        p_bind
+-#define pin_listen      p_listen
+-#define pin_accept(s, addr, addrlen) p_accept(s, (WINDOWS::sockaddr *)addr, addrlen)
+-#define pin_select(s, rds, wds, eds, tv) p_select(s, rds, wds, eds, tv)
+-#define pin_setsockopt(s, level, optname, optval, optlen) p_setsockopt(s, level, optname, (const char*)optval, optlen)
+-#define pin_closesocket(s)  p_closesocket(s)
+-typedef WINDOWS::timeval pin_timeval;
+-typedef WINDOWS::fd_set pin_fd_set;
+-
+-// the following typedefs are necessary for FD_... macros
+-#define  fd_set WINDOWS::fd_set
+-typedef WINDOWS::u_int u_int;
+-typedef WINDOWS::u_short u_short;
+-typedef WINDOWS::SOCKET SOCKET;
+-
+-#define pin_sockaddr    WINDOWS::sockaddr
+-#define pin_socklen_t   WINDOWS::socklen_t
+-#define pin_sockaddr_in WINDOWS::sockaddr_in
+ 
++#if defined(PIN_PRODUCT_VERSION_MAJOR) && (PIN_PRODUCT_VERSION_MAJOR >= 4)
++  // Unified POSIX-style wrappers for Pin 4.x (works on both Linux and Windows)
++  #define PIN_SOCKET      int
++  #define INVALID_SOCKET  -1
++  #define pin_socket      socket
++  #define pin_accept      accept
++  #define pin_select      select
++  #define pin_timeval     struct timeval
++  #define pin_fd_set      fd_set
++  #define pin_setsockopt  setsockopt
++  #define pin_sockaddr_in sockaddr_in
++  #define pin_htons       htons
++  #define pin_bind        ::bind
++  #define pin_listen      listen
++  #define pin_sockaddr    sockaddr
++  #define pin_socklen_t   socklen_t
++  #define pin_closesocket close
++  #ifndef _WIN32
++  // already fine
++  #else
++  // ssize_t may already be defined by PinCRT
++  #endif
++#elif defined(_WIN32)
++  // Legacy Pin 3.x Windows Winsock path
++  # if _MSC_VER
++  #   if defined(PIN_NUMERIC_BUILD) && PIN_NUMERIC_BUILD < 76991 || defined(__LINT__)
++  #     define snprintf _snprintf
++  #     define bzero(b,len) (memset((b), '\0', (len)), (void) 0)
++  #     define bcopy(b1,b2,len) (memmove((b2), (b1), (len)), (void) 0)
++  #   endif
++  # endif
++  # if defined(_WIN64) && defined(PIN_NUMERIC_BUILD) && PIN_NUMERIC_BUILD < 76991
++    typedef signed __int64 ssize_t;
++  # else
++    typedef signed int ssize_t;
++  # endif
++  typedef WINDOWS::SOCKET PIN_SOCKET;
++  #define pin_socket      p_socket
++  #define pin_htons       p_htons
++  #define pin_bind        p_bind
++  #define pin_listen      p_listen
++  #define pin_accept(s, addr, addrlen) p_accept(s, (WINDOWS::sockaddr *)addr, addrlen)
++  #define pin_select(s, rds, wds, eds, tv) p_select(s, rds, wds, eds, tv)
++  #define pin_setsockopt(s, level, optname, optval, optlen) p_setsockopt(s, level, optname, (const char*)optval, optlen)
++  #define pin_closesocket(s)  p_closesocket(s)
++  typedef WINDOWS::timeval pin_timeval;
++  typedef WINDOWS::fd_set pin_fd_set;
++  #define  fd_set WINDOWS::fd_set
++  typedef WINDOWS::u_int u_int;
++  typedef WINDOWS::u_short u_short;
++  typedef WINDOWS::SOCKET SOCKET;
++  #define pin_sockaddr    WINDOWS::sockaddr
++  #define pin_socklen_t   WINDOWS::socklen_t
++  #define pin_sockaddr_in WINDOWS::sockaddr_in
+ #else
+-
+-#define PIN_SOCKET      int
+-#define  INVALID_SOCKET -1
+-#define pin_socket      socket
+-#define pin_accept      accept
+-#define pin_select      select
+-#define pin_timeval     struct timeval
+-#define pin_fd_set      fd_set
+-#define pin_setsockopt  setsockopt
+-#define pin_sockaddr_in sockaddr_in
+-#define pin_htons       htons
+-#define pin_bind        ::bind
+-#define pin_listen      listen
+-#define pin_sockaddr    sockaddr
+-#define pin_socklen_t   socklen_t
+-#define pin_closesocket close
+-
++  // Linux Pin 3.x
++  #define PIN_SOCKET      int
++  #define INVALID_SOCKET  -1
++  #define pin_socket      socket
++  #define pin_accept      accept
++  #define pin_select      select
++  #define pin_timeval     struct timeval
++  #define pin_fd_set      fd_set
++  #define pin_setsockopt  setsockopt
++  #define pin_sockaddr_in sockaddr_in
++  #define pin_htons       htons
++  #define pin_bind        ::bind
++  #define pin_listen      listen
++  #define pin_sockaddr    sockaddr
++  #define pin_socklen_t   socklen_t
++  #define pin_closesocket close
+ #endif
+ 
+ //--------------------------------------------------------------------------
